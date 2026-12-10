@@ -10,8 +10,8 @@ them, and how they were tested. The user guide is the repository
   short summary installed with the plugin, kept small because the reader
   downloads every installed file.
 - `docs/DEVELOPMENT.md`: these notes.
-- `instapaper.crosspoint-plugin/manifest.json`: title, version, and web Settings mount.
-- `src/plugin.js`: the Settings card (token, optional converter) and the web
+- `instapaper.crosspoint-plugin/manifest.json`: title, version, and web card mount (shown on the Plugins page).
+- `src/plugin.js`: the web card (token, optional converter) and the web
   sync. Edit this; `instapaper.crosspoint-plugin/plugin.js` is its minified
   build.
 - `instapaper.crosspoint-plugin/device.json`: the on-reader catalog. It lists Instapaper
@@ -196,7 +196,7 @@ banner, which the web card checks before saving the address.
   through the relay. 400 means Instapaper already has it; 403 is the free
   plan's five-a-month limit and stops the run.
 - **Page load.** The reader serves plugin files uncompressed every time its
-  Settings page opens. So the installed JavaScript is minified (`plugin.js`
+  Plugins page opens. So the installed JavaScript is minified (`plugin.js`
   42 KB to 21 KB, `epub.js` 20 KB to 10 KB), the card loads `epub.js` only
   on the first sync (highlights, the converter settings and the rest of the
   card do not need it), and the installed README is a short summary. Each

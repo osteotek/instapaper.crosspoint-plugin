@@ -3,6 +3,15 @@
 Each section becomes the GitHub Release notes for that version. Plugin Hub
 offers the update; your token and settings stay.
 
+## 1.1.1
+
+Needs CrossPoint firmware 2.0.0 or newer.
+
+- Plugin Hub no longer offers the plugin on firmware older than 2.0.0, where
+  downloads and the folder list do not work.
+- The setup steps point to the reader's web **Plugins** page, where the
+  card now lives (**Settings** on older firmware).
+
 ## 1.1.0
 
 Needs CrossPoint firmware from 30 October 2026 or newer (newer than

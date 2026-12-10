@@ -11,9 +11,8 @@ articles you finish.
 
 ## What you need
 
-- CrossPoint firmware from 30 October 2026 or newer (newer than 2.0.0rc).
-  Older firmware from 27 October on works, without your folders on the
-  reader and without archiving from an article's last page.
+- CrossPoint firmware 2.0.0 or newer. Plugin Hub does not offer the plugin
+  on older firmware.
 - An Instapaper account.
 - For the optional converter: a free Cloudflare account, and a GitHub or
   GitLab account to deploy it with one button (or a computer with
@@ -46,7 +45,8 @@ a minute and needs no approval.
    folder to `/.crosspoint/plugins/instapaper/` on the SD card.) Restart the
    reader.
 3. On the reader, start **File Transfer**. Open the web address it shows in a
-   browser on the same network, and go to **Settings**.
+   browser on the same network, and go to **Plugins** (**Settings** on older
+   firmware).
 4. On the **Articles for Instapaper** card, paste the token and tap
    **Connect**. The card shows "Connected as" with your Instapaper username.
 
@@ -200,7 +200,7 @@ An app on your network can also start a web sync: send a `sync` job for the
 
 Plugin Hub shows **Update** when a new version is out. Your token and settings
 stay. An update replaces `device.json`, so afterwards open the reader's web
-**Settings** page once: if progress and archiving is on, the card puts its
+**Plugins** page once: if progress and archiving is on, the card puts its
 handler back. Then restart the reader.
 
 ## Limits

@@ -3,13 +3,14 @@
   "title": "Articles for Instapaper",
   "description": "Download your saved Instapaper articles as EPUB.",
   "author": "Arthur Tazhitdinov",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "mount": "settings",
   "compatibility": {
     "firmware_family": [
       "crosspoint"
     ],
-    "plugin_api_min": 1
+    "plugin_api_min": 1,
+    "requires": ["catalog.lists", "catalog.encoded_item_fields", "catalog.list_index_mapping"]
   },
   "files": ["manifest.json", "device.json", "plugin.js", "epub.js", "README.md", "DETAILS.md"]
 }
