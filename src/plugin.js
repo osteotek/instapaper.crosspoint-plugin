@@ -228,6 +228,12 @@
       }
       if (r.status === 200) throw fetchError;
       if (r.status === 422) return 'Instapaper has no text for it';
+      // A converter with ALLOWED_TOKEN set refuses other tokens itself.
+      if (r.status === 403 && /converter refuses/.test(r.body || '')) {
+        const err = new Error('the converter refuses this access token; put the current token in its ALLOWED_TOKEN secret');
+        err.status = 403;
+        throw err;
+      }
       if (r.status === 401 || r.status === 403 || r.status === 429) throw apiError(r.status, '');
       const err = new Error('the converter answered HTTP ' + r.status + (r.body ? ': ' + r.body.trim().slice(0, 120) : ''));
       err.status = r.status;

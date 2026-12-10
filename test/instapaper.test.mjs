@@ -485,6 +485,12 @@ test('syncArticles downloads EPUBs from the converter when it is on', async () =
   const rejected = fakeDevice({ bookmarks: [bookmark(1, 'A'), bookmark(2, 'B')], worker: { 1: [401, 'Instapaper answered HTTP 401.'] } });
   await assert.rejects(syncArticles(cfg, rejected.api, rejected.io, () => {}), /did not accept the access token/);
   assert.ok(!rejected.calls.some((c) => c.startsWith('/bookmarks/2.epub')), 'a rejected token stops the sync');
+
+  const refused = fakeDevice({ bookmarks: [bookmark(1, 'A'), bookmark(2, 'B')], worker: { 1: [403, 'This converter refuses this Instapaper token.'] } });
+  await assert.rejects(syncArticles(cfg, refused.api, refused.io, () => {}), /the converter refuses this access token/);
+  assert.ok(!refused.calls.some((c) => c.startsWith('/bookmarks/2.epub')), 'a refused token stops the sync');
+  const forbidden = fakeDevice({ bookmarks: [bookmark(1, 'A')], worker: { 1: [403, 'Instapaper answered HTTP 403.'] } });
+  await assert.rejects(syncArticles(cfg, forbidden.api, forbidden.io, () => {}), /Instapaper refused/);
 });
 
 // Writes a clipping store the way ClippingStore::writeToFile does (version 4).
