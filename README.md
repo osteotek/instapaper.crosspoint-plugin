@@ -123,9 +123,9 @@ a new token, put the new token in this secret.
 3. With the converter, select an article and press **Fetch**. It is saved in
    `/Instapaper/` and appears in **Browse Files** and the library.
 
-Without the converter the reader can list your articles but not download
-them: **Fetch** shows "Download failed". Use **Sync now** on the web page
-instead.
+Without the converter the reader can list Home, Archive and Liked but not
+download from them. Each list says so before it opens, and your own folders
+are not shown. Use **Sync now** on the web page instead.
 
 With the converter, articles include their images, whether you fetch them on
 the reader or sync them on the web page. The converter has Cloudflare turn
@@ -203,8 +203,9 @@ An app on your network can also start a web sync: send a `sync` job for the
 
 Plugin Hub shows **Update** when a new version is out. Your token and settings
 stay. An update replaces `device.json`, so afterwards open the reader's web
-**Plugins** page once: if progress and archiving is on, the card puts its
-handler back. Then restart the reader.
+**Plugins** page once: the card sets it up for your converter settings again
+(the notice without the converter, and progress and archiving). Then restart
+the reader.
 
 ## Limits
 

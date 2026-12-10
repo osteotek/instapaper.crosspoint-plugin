@@ -79,10 +79,43 @@
     return out;
   }
 
+  // Without the converter the reader can list articles but not download them:
+  // the firmware only shows "Download failed". So Home, Archive and Liked
+  // warn before they open, the description says so, and the folder lists,
+  // whose entries come from Instapaper and cannot carry a notice, are left
+  // out. The shipped device.json is the converter-on version.
+  const DESCRIPTION = 'Read your saved Instapaper articles as EPUB.';
+  const NO_CONVERTER_DESCRIPTION =
+    "Downloading articles here needs the converter: set it up on the reader's web Plugins page.";
+  const NO_CONVERTER_NOTICE = {
+    title: 'Converter needed',
+    message:
+      "Downloading articles on the reader needs the converter. Set it up on the reader's web Plugins page, or use Sync now there.",
+  };
+  const FOLDER_LISTS = {
+    lists_url: API_BASE + '/folders',
+    lists_headers: { Authorization: 'Bearer {token}' },
+    lists_items: 'folders',
+  };
+
+  // `manifest` with the lists and description for the converter on or off.
+  function withConverter(manifest, on) {
+    const browse = Object.assign({}, manifest.browse);
+    browse.lists = (browse.lists || []).map((list) => {
+      const out = Object.assign({}, list);
+      if (on) delete out.notice;
+      else out.notice = NO_CONVERTER_NOTICE;
+      return out;
+    });
+    for (const key of Object.keys(FOLDER_LISTS)) delete browse[key];
+    if (on) Object.assign(browse, FOLDER_LISTS);
+    return Object.assign({}, manifest, { description: on ? DESCRIPTION : NO_CONVERTER_DESCRIPTION, browse });
+  }
+
   // device.json as the saved settings need it.
   function manifestFor(manifest, cfg) {
     const converter = converterSettings(cfg);
-    return withExitEvents(manifest, converter.use_worker && !!cfg.archive);
+    return withExitEvents(withConverter(manifest, converter.use_worker), converter.use_worker && !!cfg.archive);
   }
 
   // The article's ID next to the book ("<book>.meta.json"), for the event.
@@ -938,7 +971,7 @@
         const messages = [
           use
             ? 'Converter on. Sync now includes images, and Home > Plugins > Articles for Instapaper works on the reader.'
-            : 'Converter off. Sync saves text only. The reader can list your articles but not download them.',
+            : 'Converter off. Sync saves text only. The reader lists your articles but cannot download them, and says so before a list opens.',
         ];
         if (archive && !use) messages.push('Progress and archiving need the converter, so they are off.');
         if (await syncManifest(cfg)) {

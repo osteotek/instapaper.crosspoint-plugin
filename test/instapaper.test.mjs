@@ -952,16 +952,35 @@ test('manifestFor adds the event handlers only with the converter and archiving 
   const { manifestFor } = await loadPlugin();
   const shipped = JSON.parse(await readFile(new URL('device.json', root), 'utf8'));
   const plain = (o) => JSON.parse(JSON.stringify(o));
-  assert.deepEqual(plain(manifestFor(shipped, {})), shipped, 'the shipped file matches the default settings');
-
   const converter = { use_worker: true, worker_address: 'https://w', worker_url: 'https://w' };
-  assert.deepEqual(plain(manifestFor(shipped, converter)), shipped, 'the lists do not depend on the converter');
+  assert.deepEqual(plain(manifestFor(shipped, converter)), shipped, 'the shipped file is the converter-on version');
 
   const archiving = plain(manifestFor(shipped, Object.assign({ archive: true }, converter)));
   assert.ok(archiving.events['reader.exit']);
   assert.deepEqual(archiving.browse, shipped.browse);
-  assert.deepEqual(plain(manifestFor(archiving, { use_worker: false, worker_address: 'https://w', archive: true })), shipped, 'converter off: back to the shipped file');
-  assert.equal(manifestFor(shipped, { archive: true }).events, undefined, 'archiving needs the converter');
+  const off = plain(manifestFor(archiving, { use_worker: false, worker_address: 'https://w', archive: true }));
+  assert.equal(off.events, undefined, 'archiving needs the converter');
+  assert.deepEqual(plain(manifestFor(off, converter)), shipped, 'converter on again: back to the shipped file');
+});
+
+test('without the converter the reader warns before a list instead of failing downloads', async () => {
+  const { manifestFor } = await loadPlugin();
+  const shipped = JSON.parse(await readFile(new URL('device.json', root), 'utf8'));
+  const plain = (o) => JSON.parse(JSON.stringify(o));
+  const off = plain(manifestFor(shipped, {}));
+  assert.match(off.description, /needs the converter/);
+  assert.deepEqual(off.browse.lists.map((l) => l.title), ['Home', 'Archive', 'Liked']);
+  for (const list of off.browse.lists) {
+    assert.equal(list.notice.title, 'Converter needed');
+    assert.match(list.notice.message, /web Plugins page/);
+    assert.equal(list.notice.once, undefined, 'shown on every visit');
+  }
+  assert.equal(off.browse.lists_url, undefined, 'folder lists cannot carry the notice');
+  assert.equal(off.browse.lists_headers, undefined);
+  assert.deepEqual(off.download, shipped.download);
+  assert.deepEqual(plain(manifestFor(off, {})), off, 'stable when nothing changes');
+  // A config from before 1.1 with only worker_url still counts as converter on.
+  assert.deepEqual(plain(manifestFor(off, { worker_url: 'https://w' })), shipped);
 });
 
 test('device.json lists Instapaper on the reader and downloads through the worker', async () => {

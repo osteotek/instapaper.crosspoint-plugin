@@ -3,6 +3,19 @@
 Each section becomes the GitHub Release notes for that version. Plugin Hub
 offers the update; your token and settings stay.
 
+## 1.1.2
+
+- Without the converter, downloading on the reader can only fail with
+  "Download failed". The reader now says why: Home, Archive and Liked show a
+  notice that downloading on the reader needs the converter, the plugin's
+  description says so, and your folders are listed only with the converter.
+  Open the reader's web **Plugins** page once after updating to apply this.
+- When a converter with the `ALLOWED_TOKEN` secret refuses your token, Sync
+  now says so, instead of "Instapaper refused: not allowed".
+- The converter can refuse other people's tokens: set the optional
+  `ALLOWED_TOKEN` secret to your access token (thanks, gmcz). Redeploy your
+  converter to get this.
+
 ## 1.1.1
 
 Needs CrossPoint firmware 2.0.0 or newer.
