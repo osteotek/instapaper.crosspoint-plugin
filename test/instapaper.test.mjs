@@ -447,6 +447,56 @@ test('syncArticles deletes articles archived or deleted in Instapaper', async ()
   assert.ok(!device.calls.some((c) => c.includes('since=')));
 });
 
+test('syncArticles finds articles the reader moved to /read', async () => {
+  const { syncArticles } = await loadPlugin();
+  const listing = [bookmark(1, 'Finished'), bookmark(2, 'Unread')];
+  const device = fakeDevice({
+    bookmarks: listing,
+    parses: { 2: parsed('<p>2</p>') },
+    changes: { bookmarks: [Object.assign(bookmark(1, 'Finished'), { archived: true })], deleted_ids: [] },
+  });
+  const cfg = Object.assign({ section: 'home', limit: 5 }, connected);
+  device.fetchedOnReader('Finished.epub', 1);
+  await syncArticles(cfg, device.api, device.io, () => {});
+  // "Move finished books to read folder": the book and its sidecar move.
+  for (const suffix of ['', '.meta.json']) {
+    device.sd.set('/read/Finished (2).epub' + suffix, device.sd.get('/Instapaper/Finished.epub' + suffix));
+    device.sd.delete('/Instapaper/Finished.epub' + suffix);
+  }
+  // Another plugin's book: its sidecar is read once, not on every sync.
+  device.sd.set('/read/Novel.epub', new TextEncoder().encode('EPUB'));
+  device.sd.set('/read/Novel.epub.meta.json', new TextEncoder().encode('{"book_id":"7"}'));
+  const reads = [];
+  const readJson = device.io.readJson;
+  device.io.readJson = (path) => (reads.push(path), readJson(path));
+
+  device.calls.length = 0;
+  const again = await syncArticles(cfg, device.api, device.io, () => {});
+  assert.deepEqual(Array.from(again.added), [], 'not downloaded again');
+  assert.ok(!device.calls.includes('/bookmarks/1/parse'));
+  assert.ok(reads.includes('/read/Novel.epub.meta.json'));
+
+  reads.length = 0;
+  await syncArticles(cfg, device.api, device.io, () => {});
+  assert.ok(!reads.includes('/read/Novel.epub.meta.json'));
+
+  // Archived in Instapaper: deleted from /read, the other book stays.
+  listing.splice(0);
+  const cleaned = await syncArticles(Object.assign({}, cfg, { remove_archived: true }), device.api, device.io, () => {});
+  assert.equal(cleaned.removed, 1);
+  assert.ok(!device.sd.has('/read/Finished (2).epub'));
+  assert.ok(!device.sd.has('/read/Finished (2).epub.meta.json'));
+  assert.ok(device.sd.has('/read/Novel.epub'));
+});
+
+test('folderTooLongForEvents matches the reader event table limits', async () => {
+  const { folderTooLongForEvents } = await loadPlugin();
+  assert.equal(folderTooLongForEvents('/.crosspoint/plugins/instapaper'), false);
+  assert.equal(folderTooLongForEvents('/.crosspoint/plugins/' + 'x'.repeat(23)), false);
+  assert.equal(folderTooLongForEvents('/.crosspoint/plugins/' + 'x'.repeat(24)), true);
+  assert.equal(folderTooLongForEvents('/.crosspoint/plugins/instapaper.crosspoint-plugin'), true);
+});
+
 test('syncArticles stops when the token is rejected', async () => {
   const { syncArticles } = await loadPlugin();
   const device = fakeDevice({ bookmarks: [bookmark(1, 'A'), bookmark(2, 'B')], parses: { 1: 401, 2: parsed('<p>B</p>') } });

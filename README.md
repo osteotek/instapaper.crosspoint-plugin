@@ -42,8 +42,10 @@ a minute and needs no approval.
 2. Install the plugin with Plugin Hub: on the reader, open **Home > Plugins >
    Plugin Hub > Community Plugins**, select **Articles for Instapaper** and
    install it. (Or copy the files of the `instapaper.crosspoint-plugin`
-   folder to `/.crosspoint/plugins/instapaper/` on the SD card.) Restart the
-   reader.
+   folder to `/.crosspoint/plugins/instapaper/` on the SD card. Keep the
+   short folder name: the reader ignores events from plugins in folders with
+   names of 24 characters or more, so reading progress and archiving would
+   not work. The card warns about this.) Restart the reader.
 3. On the reader, start **File Transfer**. Open the web address it shows in a
    browser on the same network, and go to **Plugins** (**Settings** on older
    firmware).
@@ -176,10 +178,11 @@ next web sync also removes them from the SD card.
 **Delete articles archived or deleted in Instapaper:** when this is on, a sync
 asks Instapaper what changed since the last sync and deletes the Instapaper
 articles on the card that were archived or deleted, wherever you did it: in
-Instapaper's apps, or on the reader with the archive option. The first sync
-with it on looks back 30 days. Articles in the folder you sync are kept, so
-syncing Archive keeps your archived articles. Files that did not come from
-this plugin are never deleted.
+Instapaper's apps, or on the reader with the archive option. This includes
+articles the reader moved to `/read/` with **Move finished books to read
+folder** on. The first sync with it on looks back 30 days. Articles in the
+folder you sync are kept, so syncing Archive keeps your archived articles.
+Files that did not come from this plugin are never deleted.
 
 ## Highlights
 

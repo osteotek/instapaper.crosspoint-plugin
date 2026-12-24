@@ -274,9 +274,18 @@
     }
   }
 
+  // The reader keeps event handlers in a fixed table (PluginEvents.cpp) and
+  // ignores a plugin whose folder name has 24 bytes or more, or whose path
+  // has 64 or more. Such a folder gets no progress or archiving.
+  function folderTooLongForEvents(dir) {
+    const name = dir.slice(dir.lastIndexOf('/') + 1);
+    return utf8Encoder.encode(name).length >= 24 || utf8Encoder.encode(dir).length >= 64;
+  }
+
   // --- State -----------------------------------------------------------------
   // state.json in the plugin folder: `articles` (bookmark ID -> {file}) for
-  // the Instapaper EPUBs on the card, `since` for the archive check, and
+  // the Instapaper EPUBs on the card, `other_sidecars` (lower-case sidecar
+  // paths of other books), `since` for the archive check, and
   // `highlights` (keys of highlights already sent). Sync and highlights both
   // update it, each keeping the other's fields.
   async function loadState(api, io) {
@@ -292,27 +301,43 @@
     return /^\d+$/.test(id || '') ? id : null;
   }
 
+  // With "Move finished books to read folder" on, the reader moves a finished
+  // book here, sidecar included.
+  const READ_DIR = '/read';
+
   // Instapaper EPUBs on the card, whoever wrote them (this page or the
-  // reader's catalog): every EPUB in DEST_DIR with an instapaper_id sidecar.
-  // `known` is the last list; only new sidecars are read. Returns the
-  // articles by ID and the lower-case names of all files in DEST_DIR.
-  async function articlesOnCard(io, known) {
+  // reader's catalog): every EPUB in DEST_DIR or READ_DIR with an
+  // instapaper_id sidecar. `known` is the last list and `others` the
+  // sidecars without an ID; only new sidecars are read. Returns the articles
+  // by ID, the other sidecars, and the lower-case names of all files in
+  // DEST_DIR.
+  async function articlesOnCard(io, known, others) {
     const names = await io.listDir(DEST_DIR);
-    const present = new Set(names.map((n) => n.toLowerCase()));
+    const files = names.map((n) => DEST_DIR + '/' + n);
+    for (const n of await io.listDir(READ_DIR)) files.push(READ_DIR + '/' + n);
+    const present = new Set(files.map((f) => f.toLowerCase()));
     const articles = {};
     for (const id of Object.keys(known)) {
       const file = known[id].file;
-      if (present.has(file.slice(DEST_DIR.length + 1).toLowerCase())) articles[id] = { file };
+      if (present.has(file.toLowerCase())) articles[id] = { file };
     }
     const listed = new Set(Object.values(articles).map((a) => a.file.toLowerCase()));
-    for (const name of names) {
-      if (!/\.epub\.meta\.json$/i.test(name)) continue;
-      const file = DEST_DIR + '/' + name.slice(0, -'.meta.json'.length);
-      if (listed.has(file.toLowerCase()) || !present.has(file.slice(DEST_DIR.length + 1).toLowerCase())) continue;
-      const id = bookmarkIdOf(await io.readJson(file + '.meta.json'));
+    const skip = new Set(others);
+    const notArticles = [];
+    for (const path of files) {
+      if (!/\.epub\.meta\.json$/i.test(path)) continue;
+      const file = path.slice(0, -'.meta.json'.length);
+      if (listed.has(file.toLowerCase()) || !present.has(file.toLowerCase())) continue;
+      // READ_DIR also holds other books; their sidecars are read once.
+      if (skip.has(path.toLowerCase())) {
+        notArticles.push(path.toLowerCase());
+        continue;
+      }
+      const id = bookmarkIdOf(await io.readJson(path));
       if (id && !articles[id]) articles[id] = { file };
+      else if (!id) notArticles.push(path.toLowerCase());
     }
-    return { articles, names: present };
+    return { articles, others: notArticles, names: new Set(names.map((n) => n.toLowerCase())) };
   }
 
   // IDs among `ids` that Instapaper archived or deleted since `since`, from
@@ -349,9 +374,10 @@
 
     try {
       report('Listing articles...', 0, 0);
-      const onCard = await articlesOnCard(io, state.articles || {});
+      const onCard = await articlesOnCard(io, state.articles || {}, state.other_sidecars || []);
       const articles = onCard.articles;
       state.articles = articles;
+      state.other_sidecars = onCard.others;
       const listing = await fetchJson(api, cfg, io, '/bookmarks?' + sectionQuery(section) + '&limit=' + clampLimit(cfg.limit), tmpPath);
       const bookmarks = listing.bookmarks || [];
       const fresh = bookmarks.filter((b) => !articles[b.id]);
@@ -569,6 +595,7 @@
   if (typeof __instapaperTest === 'object' && __instapaperTest) {
     Object.assign(__instapaperTest, {
       clampLimit,
+      folderTooLongForEvents,
       normalizeWorkerUrl,
       converterSettings,
       withExitEvents,
@@ -636,6 +663,7 @@
     container.innerHTML =
       '<h2>Articles for Instapaper</h2>' +
       '<p id="ip-status">Loading...</p>' +
+      '<p id="ip-folder-warning" style="color:#b00;display:none"></p>' +
       '<div id="ip-signin">' +
       '<div class="setting-row"><span class="setting-name">Access token</span>' +
       '<span class="setting-control"><input type="password" id="ip-token" autocomplete="off"></span></div>' +
@@ -846,6 +874,17 @@
       el('ip-signin').style.display = '';
       el('ip-sync').style.display = 'none';
       status('Not connected.');
+    }
+
+    if (folderTooLongForEvents(api.dir)) {
+      const warning = el('ip-folder-warning');
+      warning.textContent =
+        'This plugin is in ' +
+        api.dir +
+        '. The reader ignores events from plugins in folders with long names, so reading progress and ' +
+        'archiving do not work here. On the SD card, rename the folder to "instapaper" (your settings move ' +
+        'with it), then restart the reader.';
+      warning.style.display = '';
     }
 
     let saved = (await readJson(CONFIG_PATH)) || {};

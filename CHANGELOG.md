@@ -3,6 +3,16 @@
 Each section becomes the GitHub Release notes for that version. Plugin Hub
 offers the update; your token and settings stay.
 
+## 1.1.3
+
+- Sync finds articles the reader moved to `/read/` (**Move finished books to
+  read folder**): it no longer downloads them again, and deletes them once
+  they are archived in Instapaper (thanks, dividemeby0).
+- The card warns when the plugin's folder name is too long for the reader's
+  events, which turns off reading progress and archiving. This happens when
+  the plugin is copied by hand into a folder named
+  `instapaper.crosspoint-plugin`; name the folder `instapaper`.
+
 ## 1.1.2
 
 - Without the converter, downloading on the reader can only fail with
