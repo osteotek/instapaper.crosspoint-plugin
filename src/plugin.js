@@ -216,6 +216,13 @@
     return cfg.remove_archived === undefined ? !!cfg.remove_gone : !!cfg.remove_archived;
   }
 
+  // What happens to articles archived or deleted in Instapaper: 'keep',
+  // 'delete', or 'move' (to READ_DIR, where the reader keeps finished books).
+  function archivedAction(cfg) {
+    if (!removeArchived(cfg)) return 'keep';
+    return cfg.archived_to_read ? 'move' : 'delete';
+  }
+
   function clampLimit(value) {
     const n = Math.floor(Number(value));
     return Number.isFinite(n) && n >= 1 ? Math.min(n, MAX_LIMIT) : DEFAULT_LIMIT;
@@ -337,7 +344,37 @@
       if (id && !articles[id]) articles[id] = { file };
       else if (!id) notArticles.push(path.toLowerCase());
     }
-    return { articles, others: notArticles, names: new Set(names.map((n) => n.toLowerCase())) };
+    return { articles, others: notArticles, names: new Set(names.map((n) => n.toLowerCase())), paths: present };
+  }
+
+  // Moves an article and its sidecar to READ_DIR, under a name free in both
+  // folders (the web /move refuses to replace a file). `paths` holds the
+  // lower-case paths in use and is updated. Returns the new path.
+  async function moveToRead(io, file, paths) {
+    const slash = file.lastIndexOf('/');
+    const dir = file.slice(0, slash);
+    const name = file.slice(slash + 1);
+    const dot = name.lastIndexOf('.');
+    const base = dot > 0 ? name.slice(0, dot) : name;
+    const ext = dot > 0 ? name.slice(dot) : '';
+    const used = (d, n) => paths.has((d + '/' + n).toLowerCase()) || paths.has((d + '/' + n + '.meta.json').toLowerCase());
+    // A new name must be free in both folders; the article's own is free here.
+    const taken = (n) => used(READ_DIR, n) || (n !== name && used(dir, n));
+    let target = name;
+    for (let i = 2; taken(target); i++) target = base + ' (' + i + ')' + ext;
+    await io.makeDir(READ_DIR);
+    let from = file;
+    if (target !== name) {
+      await io.renameFile(file, target);
+      await io.renameFile(file + '.meta.json', target + '.meta.json').catch(() => {});
+      from = dir + '/' + target;
+    }
+    await io.moveFile(from, READ_DIR);
+    await io.moveFile(from + '.meta.json', READ_DIR).catch(() => {});
+    for (const p of [file, file + '.meta.json']) paths.delete(p.toLowerCase());
+    const moved = READ_DIR + '/' + target;
+    for (const p of [moved, moved + '.meta.json']) paths.add(p.toLowerCase());
+    return moved;
   }
 
   // IDs among `ids` that Instapaper archived or deleted since `since`, from
@@ -362,7 +399,9 @@
   // `io` supplies the browser parts, so tests can run this in Node:
   //   loadEpub() -> the epub.js module, readJson(path) -> object or null,
   //   readBytes(path) -> Uint8Array or null, listDir(path) -> file names,
-  //   deleteFile(path), parseHtml(html) -> Document, language, now() -> ms.
+  //   deleteFile(path), makeDir(path), renameFile(path, name),
+  //   moveFile(path, destDir), parseHtml(html) -> Document, language,
+  //   now() -> ms.
   // The state is saved after each article, so an interrupted sync keeps what
   // it finished.
   async function syncArticles(cfg, api, io, report) {
@@ -370,7 +409,7 @@
     const section = cfg.section || 'home';
     const tmpPath = api.dir + '/download.json';
     const state = await loadState(api, io);
-    const result = { added: [], skipped: [], removed: 0 };
+    const result = { added: [], skipped: [], removed: 0, moved: 0 };
 
     try {
       report('Listing articles...', 0, 0);
@@ -427,18 +466,26 @@
       // Articles archived or deleted in Instapaper, including those archived
       // from the reader. The first check looks back 30 days. Articles in the
       // folder being synced stay (when syncing Archive, they are archived).
-      if (cfg.remove_archived) {
+      const action = archivedAction(cfg);
+      if (action !== 'keep') {
         report('Checking for archived articles...', fresh.length || 1, fresh.length || 1);
         const now = Math.floor(io.now() / 1000);
         const since = state.since || now - 30 * 24 * 3600;
         const listed = new Set(bookmarks.map((b) => String(b.id)));
-        const candidates = new Set(Object.keys(articles).filter((id) => !listed.has(id)));
+        const inRead = (id) => articles[id].file.toLowerCase().startsWith(READ_DIR + '/');
+        // Moving leaves what is already in READ_DIR where it is.
+        const candidates = new Set(Object.keys(articles).filter((id) => !listed.has(id) && !(action === 'move' && inRead(id))));
         const gone = await archivedSince(api, cfg, io, since, candidates, tmpPath);
         for (const id of gone) {
-          await io.deleteFile(articles[id].file);
-          await io.deleteFile(articles[id].file + '.meta.json').catch(() => {});
-          delete articles[id];
-          result.removed++;
+          if (action === 'move') {
+            articles[id] = { file: await moveToRead(io, articles[id].file, onCard.paths) };
+            result.moved++;
+          } else {
+            await io.deleteFile(articles[id].file);
+            await io.deleteFile(articles[id].file + '.meta.json').catch(() => {});
+            delete articles[id];
+            result.removed++;
+          }
         }
         // A few minutes of overlap: the next check repeats rather than misses.
         state.since = now - 300;
@@ -588,12 +635,14 @@
   function summary(result) {
     const parts = [result.added.length ? 'Added ' + result.added.length + ' articles.' : 'No new articles.'];
     if (result.removed) parts.push('Removed ' + result.removed + '.');
+    if (result.moved) parts.push('Moved ' + result.moved + ' to ' + READ_DIR + '.');
     if (result.skipped.length) parts.push('Skipped ' + result.skipped.length + ':');
     return parts.join(' ');
   }
 
   if (typeof __instapaperTest === 'object' && __instapaperTest) {
     Object.assign(__instapaperTest, {
+      archivedAction,
       clampLimit,
       folderTooLongForEvents,
       normalizeWorkerUrl,
@@ -677,8 +726,13 @@
       '<span class="setting-control"><input type="number" id="ip-limit" min="1" max="' +
       MAX_LIMIT +
       '"></span></div>' +
-      '<div class="setting-row"><span class="setting-name">Delete articles archived or deleted in Instapaper</span>' +
-      '<span class="setting-control"><input type="checkbox" id="ip-remove"></span></div>' +
+      '<div class="setting-row"><span class="setting-name">Articles archived or deleted in Instapaper</span>' +
+      '<span class="setting-control"><select id="ip-remove">' +
+      '<option value="keep">Keep on the card</option>' +
+      '<option value="delete">Delete from the card</option>' +
+      '<option value="move">Move to ' +
+      READ_DIR +
+      '</option></select></span></div>' +
       '<div class="setting-row">' +
       '<button type="button" class="btn-small btn-add" id="ip-sync-btn">Sync now</button> ' +
       '<button type="button" class="btn-small" id="ip-highlights-btn">Send highlights</button> ' +
@@ -766,6 +820,21 @@
       if (!r.ok && r.status !== 404) throw new Error('could not delete ' + path + ' (HTTP ' + r.status + ')');
     }
 
+    async function post(route, fields, ok) {
+      const r = await fetch(route, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams(fields).toString(),
+      });
+      if (!r.ok && !ok(r.status)) throw new Error(route.slice(1) + ' ' + fields.path + ' failed (HTTP ' + r.status + ')');
+    }
+
+    // A folder that already exists answers 400.
+    const makeDir = (path) =>
+      post('/mkdir', { path: path.slice(0, path.lastIndexOf('/')) || '/', name: path.slice(path.lastIndexOf('/') + 1) }, (s) => s === 400);
+    const renameFile = (path, name) => post('/rename', { path, name }, () => false);
+    const moveFile = (path, dest) => post('/move', { path, dest }, () => false);
+
     // File names in an SD folder; none when it does not exist.
     async function listDir(path) {
       try {
@@ -799,6 +868,9 @@
       readBytes,
       listDir,
       deleteFile,
+      makeDir,
+      renameFile,
+      moveFile,
       parseHtml: (html) => new DOMParser().parseFromString(html, 'text/html'),
       language: (navigator.language || '').split('-')[0].toLowerCase(),
       now: () => Date.now(),
@@ -855,7 +927,7 @@
       el('ip-signin').style.display = 'none';
       el('ip-sync').style.display = '';
       el('ip-limit').value = clampLimit(cfg.limit);
-      el('ip-remove').checked = !!removeArchived(cfg);
+      el('ip-remove').value = archivedAction(cfg);
       showConverter(cfg);
       showSections(SECTIONS, cfg.section);
       status('Connected as ' + cfg.username + '.');
@@ -959,7 +1031,8 @@
         const cfg = Object.assign({}, saved, {
           section: el('ip-section').value || 'home',
           limit: clampLimit(el('ip-limit').value),
-          remove_archived: el('ip-remove').checked,
+          remove_archived: el('ip-remove').value !== 'keep',
+          archived_to_read: el('ip-remove').value === 'move',
         });
         delete cfg.remove_gone;
         await writeConfig(cfg);
@@ -1027,7 +1100,7 @@
       const cfg = (await readJson(CONFIG_PATH)) || {};
       if (!cfg.token) throw new Error('not connected');
       const result = await syncArticles(Object.assign({}, cfg, { remove_archived: removeArchived(cfg) }), api, io, () => {});
-      return { added: result.added.length, skipped: result.skipped.length, removed: result.removed };
+      return { added: result.added.length, skipped: result.skipped.length, removed: result.removed, moved: result.moved };
     });
 
     api.registerAction('highlights', async () => {

@@ -7,7 +7,7 @@ Read your saved Instapaper articles on the reader as EPUB books.
 - Sync articles from Home, Archive, Liked or your own folders on the reader's web **Plugins** page.
 - With the optional converter, a free Cloudflare Worker on your own account: images and a cover sized for the reader, browsing and downloading articles on the reader itself, reading progress sent to Instapaper, and archiving the articles you finish.
 - Send the highlights you make on the reader to Instapaper.
-- Delete articles from the card once they are archived in Instapaper.
+- Delete articles from the card, or move them to `/read`, once they are archived in Instapaper.
 
 ## Setup
 

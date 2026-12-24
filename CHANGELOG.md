@@ -3,6 +3,15 @@
 Each section becomes the GitHub Release notes for that version. Plugin Hub
 offers the update; your token and settings stay.
 
+## 1.1.4
+
+- Each article shows its reading time under the title, after the author and
+  site, such as "12 min read". Redeploy your converter to get this for
+  articles downloaded through it.
+- Articles archived or deleted in Instapaper can now be moved to `/read/`
+  instead of deleted. The card's checkbox is now a choice: keep them, delete
+  them, or move them to `/read/`. Your current setting stays.
+
 ## 1.1.3
 
 - Sync finds articles the reader moved to `/read/` (**Move finished books to

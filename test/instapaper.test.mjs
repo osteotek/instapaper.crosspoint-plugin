@@ -163,6 +163,14 @@ test('buildEpub marks right-to-left articles', async () => {
   assert.match(files[5].text, /<html [^>]*dir="rtl"/);
 });
 
+test('readingMinutes rounds at 230 words a minute and needs a word count', () => {
+  assert.equal(epub.readingMinutes(1150), 5);
+  assert.equal(epub.readingMinutes(40), 1);
+  assert.equal(epub.readingMinutes(0), 0);
+  assert.equal(epub.readingMinutes(undefined), 0);
+  assert.equal(epub.articleFromParse({ id: 1 }, { content: { words: 690 } }).words, 690);
+});
+
 test('cleanAuthor drops a publication date stuck to the name', () => {
   const { cleanAuthor } = epub;
   assert.equal(cleanAuthor('James MarriottSep 19, 2025'), 'James Marriott');
@@ -278,6 +286,14 @@ function fakeDevice({ bookmarks = [], parses = {}, folders = [], worker = {}, ch
       deleted.push(path);
       sd.delete(path);
     },
+    async makeDir() {},
+    // Like the web /rename and /move: no replacing an existing file.
+    async renameFile(path, name) {
+      moveOnCard(path, path.slice(0, path.lastIndexOf('/') + 1) + name);
+    },
+    async moveFile(path, dest) {
+      moveOnCard(path, dest + path.slice(path.lastIndexOf('/')));
+    },
     loadEpub: async () => epub,
     parseHtml,
     language: 'en',
@@ -285,6 +301,12 @@ function fakeDevice({ bookmarks = [], parses = {}, folders = [], worker = {}, ch
   };
   // Puts a file on the card the way the reader's catalog would: the EPUB and
   // its sidecar.
+  const moveOnCard = (from, to) => {
+    if (!sd.has(from)) throw Object.assign(new Error('not found'), { status: 404 });
+    if (sd.has(to)) throw Object.assign(new Error('target exists'), { status: 409 });
+    sd.set(to, sd.get(from));
+    sd.delete(from);
+  };
   const fetchedOnReader = (name, id) => {
     sd.set('/Instapaper/' + name, new TextEncoder().encode('EPUB'));
     sd.set('/Instapaper/' + name + '.meta.json', new TextEncoder().encode(JSON.stringify({ instapaper_id: String(id) })));
@@ -487,6 +509,56 @@ test('syncArticles finds articles the reader moved to /read', async () => {
   assert.ok(!device.sd.has('/read/Finished (2).epub'));
   assert.ok(!device.sd.has('/read/Finished (2).epub.meta.json'));
   assert.ok(device.sd.has('/read/Novel.epub'));
+});
+
+test('syncArticles can move archived articles to /read instead of deleting them', async () => {
+  const { syncArticles, summary } = await loadPlugin();
+  const device = fakeDevice({
+    bookmarks: [],
+    changes: {
+      bookmarks: [Object.assign(bookmark(1, 'Archived'), { archived: true }), Object.assign(bookmark(4, 'Read before'), { archived: true })],
+      deleted_ids: [3],
+    },
+  });
+  device.fetchedOnReader('Archived.epub', 1);
+  device.fetchedOnReader('Deleted.epub', 3);
+  // Already in /read: the reader moved it there; it stays as it is.
+  device.sd.set('/read/Read before.epub', new TextEncoder().encode('EPUB'));
+  device.sd.set('/read/Read before.epub.meta.json', new TextEncoder().encode('{"instapaper_id":"4"}'));
+  // A finished book of the same name: the moved one gets a free name.
+  device.sd.set('/read/Archived.epub', new TextEncoder().encode('another book'));
+  const cfg = Object.assign({ section: 'home', limit: 5, remove_archived: true, archived_to_read: true }, connected);
+  const result = await syncArticles(cfg, device.api, device.io, () => {});
+
+  assert.equal(result.moved, 2);
+  assert.equal(result.removed, 0);
+  assert.equal(summary(result), 'No new articles. Moved 2 to /read.');
+  assert.deepEqual(Array.from(device.deleted).filter((p) => !p.startsWith('/plugins/')), [], 'nothing is deleted');
+  assert.deepEqual(
+    Array.from(device.sd.keys()).filter((p) => p.startsWith('/Instapaper/') || p.startsWith('/read/')).sort(),
+    [
+      '/read/Archived (2).epub',
+      '/read/Archived (2).epub.meta.json',
+      '/read/Archived.epub',
+      '/read/Deleted.epub',
+      '/read/Deleted.epub.meta.json',
+      '/read/Read before.epub',
+      '/read/Read before.epub.meta.json',
+    ],
+  );
+  assert.equal(new TextDecoder().decode(device.sd.get('/read/Archived.epub')), 'another book');
+  const state = await device.io.readJson('/plugins/instapaper/state.json');
+  assert.deepEqual(state.articles['1'], { file: '/read/Archived (2).epub' });
+  assert.deepEqual(state.articles['4'], { file: '/read/Read before.epub' });
+});
+
+test('archivedAction reads the card setting and its older forms', async () => {
+  const { archivedAction } = await loadPlugin();
+  assert.equal(archivedAction({}), 'keep');
+  assert.equal(archivedAction({ remove_gone: true }), 'delete');
+  assert.equal(archivedAction({ remove_archived: true }), 'delete');
+  assert.equal(archivedAction({ remove_archived: true, archived_to_read: true }), 'move');
+  assert.equal(archivedAction({ remove_archived: false, archived_to_read: true }), 'keep');
 });
 
 test('folderTooLongForEvents matches the reader event table limits', async () => {
@@ -707,7 +779,7 @@ async function callWorker(path, headers, answer, images = {}, env = {}) {
 test('worker converts a bookmark to EPUB with the caller token', async () => {
   const parsedBody = {
     metadata: { title: 'Über Brücken', author: { name: 'Ann' }, description: 'D', pubtime: 1705276800 },
-    content: { body: '<div><p>Die Brücke über den Fluss war älter als die Stadt.</p><img src="x"></div>', direction: 'ltr' },
+    content: { body: '<div><p>Die Brücke über den Fluss war älter als die Stadt.</p><img src="x"></div>', direction: 'ltr', words: 1150 },
   };
   const { response, seen } = await callWorker(
     '/bookmarks/42.epub?lang=de-DE&url=https%3A%2F%2Fnews.example.org%2Fa%3Fx%3D1%26lang%3Dfr',
@@ -736,7 +808,7 @@ test('worker converts a bookmark to EPUB with the caller token', async () => {
   // An untitled bookmark sends an empty title: the page's own is used.
   const untitled = await callWorker('/bookmarks/42.epub?lang=de&title=&url=https%3A%2F%2Fnews.example.org%2Fa', { Authorization: 'Bearer tok' }, [200, parsedBody]);
   assert.match(readZip(new Uint8Array(await untitled.response.arrayBuffer()))[2].text, /<dc:title>Über Brücken<\/dc:title>/);
-  assert.match(files[5].text, /<p><i>Ann · news\.example\.org<\/i><\/p><p>Die Brücke/);
+  assert.match(files[5].text, /<p><i>Ann · news\.example\.org · 5 min read<\/i><\/p><p>Die Brücke/);
   assert.doesNotMatch(files[5].text, /<img/);
 });
 

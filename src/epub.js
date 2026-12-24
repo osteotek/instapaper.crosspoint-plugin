@@ -185,13 +185,24 @@ export function siteName(url) {
   }
 }
 
-// `article` is {id, title, author, site, url, description, pubtime, rtl}.
+// Minutes to read `words` words, at about 230 words a minute; 0 when the
+// count is unknown.
+export function readingMinutes(words) {
+  const n = Number(words);
+  return Number.isFinite(n) && n > 0 ? Math.max(1, Math.round(n / 230)) : 0;
+}
+
+// `article` is {id, title, author, site, url, description, pubtime, words, rtl}.
 export function epubFiles(article, content, modified) {
   const title = normalizeSpace(article.title) || 'Untitled article';
   const id = 'urn:instapaper:bookmark:' + article.id;
   const lang = escapeXml(content.language);
   const dir = article.rtl ? ' dir="rtl"' : '';
-  const byline = [article.author, article.site].filter(Boolean).map(escapeXml).join(' · ');
+  const minutes = readingMinutes(article.words);
+  const byline = [article.author, article.site, minutes ? minutes + ' min read' : '']
+    .filter(Boolean)
+    .map(escapeXml)
+    .join(' · ');
   const heading = (content.hasTitle ? '' : '<h1>' + escapeXml(title) + '</h1>') + (byline ? '<p><i>' + byline + '</i></p>' : '');
   const imageFiles = content.imageFiles || [];
   const body = content.body.replace(IMAGE_MARKER, '');
@@ -446,6 +457,7 @@ export function articleFromParse(bookmark, parsed) {
     url: bookmark.url || '',
     description: bookmark.description || meta.description || '',
     pubtime: bookmark.pubtime || meta.pubtime || null,
+    words: content.words || 0,
     rtl: content.direction === 'rtl',
   };
 }

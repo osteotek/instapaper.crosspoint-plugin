@@ -138,7 +138,10 @@ screen and Home thumbnails: a 528 x 800 grayscale picture, cropped around the
 most important part. To hide images, use the reader's own image setting.
 
 Articles use the title Instapaper lists, on the reader and from **Sync
-now**. An article without one is titled with the title of the web page.
+now**. An article without one is titled with the title of the web page. Under
+the title, each article shows its author, its site and its reading time, such
+as "Ann Lee · example.com · 12 min read" (Instapaper's word count at 230 words
+a minute).
 
 ## Progress and archiving
 
@@ -161,8 +164,8 @@ sleeping in them does not turn on Wi-Fi.
 This works for articles downloaded after you turn it on (each needs a small
 `.meta.json` file next to it, written at download time). After turning the
 option on or off, restart the reader once: the reader reads this setting when
-it starts. With **Delete articles archived or deleted in Instapaper** on, the
-next web sync also removes them from the SD card.
+it starts. With **Articles archived or deleted in Instapaper** set to delete
+or move them, the next web sync also removes them from `/Instapaper/`.
 
 ## Use on the web page
 
@@ -175,14 +178,21 @@ next web sync also removes them from the SD card.
    the card, whether synced here or fetched on the reader, are not downloaded
    again; skipped ones are tried again on the next sync.
 
-**Delete articles archived or deleted in Instapaper:** when this is on, a sync
-asks Instapaper what changed since the last sync and deletes the Instapaper
-articles on the card that were archived or deleted, wherever you did it: in
-Instapaper's apps, or on the reader with the archive option. This includes
-articles the reader moved to `/read/` with **Move finished books to read
-folder** on. The first sync with it on looks back 30 days. Articles in the
-folder you sync are kept, so syncing Archive keeps your archived articles.
-Files that did not come from this plugin are never deleted.
+**Articles archived or deleted in Instapaper:** with **Delete from the card**
+or **Move to /read**, a sync asks Instapaper what changed since the last sync
+and handles the Instapaper articles on the card that were archived or deleted,
+wherever you did it: in Instapaper's apps, or on the reader with the archive
+option. The first sync with it on looks back 30 days. Articles in the folder
+you sync are kept, so syncing Archive keeps your archived articles. Files that
+did not come from this plugin are never touched.
+
+- **Delete from the card** deletes them, including articles the reader moved
+  to `/read/` with **Move finished books to read folder** on.
+- **Move to /read** moves them to `/read/`, where the reader keeps finished
+  books, and leaves the ones already there. If `/read/` has a file of the
+  same name, the article gets a number, such as "Title (2).epub". The reading
+  position of a moved article is lost; its highlights move with it.
+- **Keep on the card** (the default) leaves them where they are.
 
 ## Highlights
 
