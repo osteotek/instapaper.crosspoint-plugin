@@ -91,7 +91,8 @@ banner, which the web card checks before saving the address.
   fails: there is nothing to build the EPUB). `manifestFor()` only adds or
   removes the event handlers; the card applies it on Save converter and
   whenever it loads, which also repairs a `device.json` replaced by an
-  update. Event handlers need a restart.
+  update. The reader reloads event handlers when File Transfer ends
+  (firmware 2.0.0 and newer), so no restart is needed.
 - **Encoded fields.** The download URL uses `{title_enc}` and `{url_enc}`,
   which the firmware percent-encodes (`catalog.encoded_item_fields`), so the
   Worker reads ordinary query parameters. `url` is used only for the byline
@@ -117,8 +118,7 @@ banner, which the web card checks before saving the address.
   200 to anything it can never act on (a missing ID, a deleted bookmark)
   and only lets token, rate-limit and server errors retry. The handlers are
   removed when the option is off, because without the converter every
-  event would fail. Event subscriptions are read at boot, hence the
-  restart.
+  event would fail.
 - **Last page.** `percent` is progress at the top of the current page, so
   the last page of an N-page article reports (N-1)/N. `end_percent` is
   measured at the bottom of the page and rounded down, so it is 100 only on

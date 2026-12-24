@@ -878,9 +878,9 @@
 
     const writeConfig = (cfg) => api.writeFile(CONFIG_PATH, bytesToBase64(utf8Encoder.encode(JSON.stringify(cfg))));
 
-    // Brings device.json in line with `cfg`. Returns whether the reader must
-    // restart, as it reads event handlers at boot. Runs one at a time, since
-    // the card also calls it when it loads.
+    // Brings device.json in line with `cfg`. The reader reloads event handlers
+    // when File Transfer ends, so no restart is needed. Runs one at a time,
+    // since the card also calls it when it loads.
     let manifestQueue = Promise.resolve();
     function syncManifest(cfg) {
       const run = manifestQueue.then(async () => {
@@ -888,10 +888,9 @@
         if (!r.ok) throw new Error('could not read device.json (HTTP ' + r.status + ')');
         const before = JSON.parse(await r.text());
         const after = manifestFor(before, cfg);
-        if (JSON.stringify(after) === JSON.stringify(before)) return false;
+        if (JSON.stringify(after) === JSON.stringify(before)) return;
         const text = JSON.stringify(after, null, 2) + '\n';
         await api.writeFile(api.dir + '/device.json', bytesToBase64(utf8Encoder.encode(text)));
-        return JSON.stringify(before.events) !== JSON.stringify(after.events);
       });
       manifestQueue = run.catch(() => {});
       return run;
@@ -932,8 +931,7 @@
       showSections(SECTIONS, cfg.section);
       status('Connected as ' + cfg.username + '.');
       // A newly copied plugin version brings its default device.json.
-      syncManifest(cfg).then(
-        (restart) => restart && status('Connected as ' + cfg.username + '. Restart the reader once to apply your settings.'),
+      syncManifest(cfg).catch(
         (e) => status('Connected as ' + cfg.username + '. Could not update the reader settings: ' + e.message + '.'),
       );
       listSections(api, cfg).then(
@@ -1086,9 +1084,7 @@
             : 'Converter off. Sync saves text only. The reader lists your articles but cannot download them, and says so before a list opens.',
         ];
         if (archive && !use) messages.push('Progress and archiving need the converter, so they are off.');
-        if (await syncManifest(cfg)) {
-          messages.push('Restart the reader once so it picks up the change to progress and archiving.');
-        }
+        await syncManifest(cfg);
         showConverterResult(messages.join(' '));
       } catch (e) {
         showConverterResult('Error: ' + e.message + '.');

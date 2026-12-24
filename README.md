@@ -45,7 +45,7 @@ a minute and needs no approval.
    folder to `/.crosspoint/plugins/instapaper/` on the SD card. Keep the
    short folder name: the reader ignores events from plugins in folders with
    names of 24 characters or more, so reading progress and archiving would
-   not work. The card warns about this.) Restart the reader.
+   not work. The card warns about this.)
 3. On the reader, start **File Transfer**. Open the web address it shows in a
    browser on the same network, and go to **Plugins** (**Settings** on older
    firmware).
@@ -99,7 +99,7 @@ The Worker runs on your own Cloudflare account. The free plan is enough.
 3. Optional: to send reading progress and archive finished articles (see
    [Progress and archiving](#progress-and-archiving)), also turn on **Send
    reading progress and archive finished articles** and tap **Save
-   converter**. Then restart the reader once.
+   converter**. The reader picks up the change when you leave File Transfer.
 
 Cloudflare redeploys a converter deployed with the button whenever your copy
 of the repository changes, so to update it, pull this repository's changes
@@ -163,9 +163,9 @@ sleeping in them does not turn on Wi-Fi.
 
 This works for articles downloaded after you turn it on (each needs a small
 `.meta.json` file next to it, written at download time). After turning the
-option on or off, restart the reader once: the reader reads this setting when
-it starts. With **Articles archived or deleted in Instapaper** set to delete
-or move them, the next web sync also removes them from `/Instapaper/`.
+option on or off, leave File Transfer for the change to take effect. With
+**Articles archived or deleted in Instapaper** set to delete or move them,
+the next web sync also removes them from `/Instapaper/`.
 
 ## Use on the web page
 
@@ -217,8 +217,7 @@ An app on your network can also start a web sync: send a `sync` job for the
 Plugin Hub shows **Update** when a new version is out. Your token and settings
 stay. An update replaces `device.json`, so afterwards open the reader's web
 **Plugins** page once: the card sets it up for your converter settings again
-(the notice without the converter, and progress and archiving). Then restart
-the reader.
+(the notice without the converter, and progress and archiving).
 
 ## Limits
 

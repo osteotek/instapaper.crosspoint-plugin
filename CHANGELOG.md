@@ -3,6 +3,12 @@
 Each section becomes the GitHub Release notes for that version. Plugin Hub
 offers the update; your token and settings stay.
 
+## 1.1.5
+
+- The card and README no longer ask you to restart the reader after you
+  change progress and archiving, set up the converter or update the plugin.
+  The reader picks up these changes when you leave File Transfer.
+
 ## 1.1.4
 
 - Each article shows its reading time under the title, after the author and
